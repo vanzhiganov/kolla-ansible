@@ -16,6 +16,7 @@ ROCKY_VERSION         ?= 9
 PYTHON_VERSION        ?= 3.11
 KOLLA_ANSIBLE_VERSION ?= 20.6.0
 KOLLA_VERSION         ?= 20.6.0
+ANSIBLE_CORE_SPEC     ?= >=2.18,<2.19
 OPENSTACK_RELEASE     ?= 2025.1
 KOLLA_CONFIG_DIR      ?= $(CURDIR)/kolla
 DOCKER_SOCK           ?= /var/run/docker.sock
@@ -28,6 +29,7 @@ BUILD_ARGS = \
 	--build-arg PYTHON_VERSION=$(PYTHON_VERSION) \
 	--build-arg KOLLA_ANSIBLE_VERSION=$(KOLLA_ANSIBLE_VERSION) \
 	--build-arg KOLLA_VERSION=$(KOLLA_VERSION) \
+	--build-arg ANSIBLE_CORE_SPEC='$(ANSIBLE_CORE_SPEC)' \
 	--build-arg OPENSTACK_RELEASE=$(OPENSTACK_RELEASE)
 
 # Operator resources mounted by `make shell`, mirroring kolla-ansible.sh:
@@ -35,7 +37,7 @@ BUILD_ARGS = \
 # host Docker socket for kolla-build (each of the latter three only when
 # it exists on the host).
 SHELL_MOUNTS = -v $(KOLLA_CONFIG_DIR):/etc/kolla
-SHELL_MOUNTS += $(if $(wildcard $(HOME)/.ssh),-v $(HOME)/.ssh:/root/.ssh:ro)
+SHELL_MOUNTS += $(if $(wildcard $(HOME)/.ssh),-v $(HOME)/.ssh:/root/.ssh)
 SHELL_MOUNTS += $(if $(and $(SSH_AUTH_SOCK),$(wildcard $(SSH_AUTH_SOCK))),\
 	-v $(SSH_AUTH_SOCK):/ssh-agent -e SSH_AUTH_SOCK=/ssh-agent)
 SHELL_MOUNTS += $(if $(wildcard $(DOCKER_SOCK)),-v $(DOCKER_SOCK):/var/run/docker.sock)
@@ -72,10 +74,18 @@ test:
 		-a "msg={{ '10.0.0.1/24' | ansible.utils.ipaddr('address') }}"
 	@echo "== ansible version"
 	@docker run --rm --entrypoint ansible $(REF) --version
+	@echo "== ansible-core version constraint (>=2.18,<2.19)"
+	@docker run --rm --entrypoint python $(REF) -c "import ansible; v=tuple(map(int, ansible.__version__.split('.')[:2])); assert (2, 18) <= v < (2, 19), ansible.__version__; print(f'ansible-core {ansible.__version__}: OK')"
 	@echo "== python version"
 	@docker run --rm --entrypoint python $(REF) --version
 	@echo "== installed collections"
 	@docker run --rm --entrypoint ansible-galaxy $(REF) collection list
+	@echo "== required ansible collections present"
+	@out=$$(docker run --rm --entrypoint ansible-galaxy $(REF) collection list); \
+		echo "$$out" | grep -q 'ansible\.posix' && \
+		echo "$$out" | grep -q 'ansible\.utils' && \
+		echo "$$out" | grep -q 'community\.general' && \
+		echo "ansible.posix, ansible.utils, community.general: OK"
 	@echo "== requirements.yml (collection ref)"
 	@docker run --rm --entrypoint cat $(REF) /opt/venv/share/kolla-ansible/requirements.yml
 	@echo "== entrypoint bootstrap (passwords + inventory)"

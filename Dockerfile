@@ -16,6 +16,7 @@
 #   PYTHON_VERSION             python 3.x from AppStream   (default: 3.11)
 #   KOLLA_ANSIBLE_VERSION      kolla-ansible PyPI version  (default: 20.6.0)
 #   KOLLA_VERSION              kolla (image builder) PyPI version (default: 20.6.0)
+#   ANSIBLE_CORE_SPEC          ansible-core version spec   (default: >=2.18,<2.19)
 #   OPENSTACK_RELEASE          release name, labels only   (default: 2025.1)
 
 ARG ROCKY_VERSION=9
@@ -28,6 +29,7 @@ FROM rockylinux:${ROCKY_VERSION} AS builder
 ARG PYTHON_VERSION=3.11
 ARG KOLLA_ANSIBLE_VERSION=20.6.0
 ARG KOLLA_VERSION=20.6.0
+ARG ANSIBLE_CORE_SPEC=">=2.18,<2.19"
 
 # python3.11 comes from AppStream. gcc/make and the -devel headers are only
 # needed if a dependency has no manylinux wheel for CPython 3.11.
@@ -57,6 +59,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
 RUN python${PYTHON_VERSION} -m venv /opt/venv \
     && /opt/venv/bin/python -m pip install --upgrade pip setuptools wheel \
     && /opt/venv/bin/python -m pip install \
+        "ansible-core${ANSIBLE_CORE_SPEC}" \
         "kolla-ansible==${KOLLA_ANSIBLE_VERSION}" \
         "kolla==${KOLLA_VERSION}" \
         "docker>=6.0.0" \

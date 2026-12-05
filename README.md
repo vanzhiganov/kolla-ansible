@@ -9,8 +9,8 @@ deployment controller, built on **Rocky Linux 9** with **Python 3.11**.
 | Python | 3.11 (AppStream) |
 | Kolla-Ansible | 2025.1 (Epoxy) — PyPI `20.6.0` |
 | Kolla (image builder) | PyPI `20.6.0` (`kolla-build`) |
-| Ansible core | `>=2.17,<2.19` (installed automatically) |
-| Kolla collection | `openstack.kolla` @ `stable/2025.1` |
+| Ansible core | `>=2.18,<2.19` (pinned, `ANSIBLE_CORE_SPEC`) |
+| Ansible collections | from kolla-ansible `requirements-core.yml` (includes `ansible.posix`, `ansible.utils`, `community.general`) + `openstack.kolla` @ `stable/2025.1` |
 | Docker CLI | `docker-ce-cli` (Docker CE repo; talks to the host daemon) |
 | Docker SDK (Python) | `>=6.0.0` (required by `kolla-build`, not declared by the kolla wheel) |
 | dbus-python | `>=1.3.2` in the venv (kolla's `kolla_container` module imports `dbus` unconditionally) |
@@ -25,6 +25,11 @@ inside the container.
 The `requirements.yml` shipped inside the `kolla-ansible==20.6.0` wheel points
 `openstack.kolla` at `stable/2025.1`. The image installs the Galaxy
 dependencies from that file as-is, so no rewriting is needed.
+
+Core Ansible collections required by kolla-ansible (including
+`ansible.posix`, `ansible.utils`, and `community.general`) are installed from
+the wheel's `requirements-core.yml`, matching the upstream
+`kolla-ansible install-deps` behavior.
 
 ## Build
 
@@ -110,8 +115,9 @@ entrypoint seeded `/etc/kolla`.
 - **The collection tracks a branch.** `stable/2025.1` moves as upstream
   commits land, so two builds on different days may differ. Pin a commit in
   `requirements.yml` if you need byte-for-byte reproducibility.
-- The build resolves the latest `ansible-core` matching `>=2.17,<2.19`; pin it
-  in the Dockerfile if you need byte-for-byte reproducibility.
+- `ansible-core` is pinned to `>=2.18,<2.19` (override with build arg
+  `ANSIBLE_CORE_SPEC`); pin to an exact version if you need byte-for-byte
+  reproducibility.
 - Secrets are never baked into the image: `passwords.yml` is generated at
   first start inside the mounted `/etc/kolla`.
 - **Image builds run on the host daemon.** The container only ships
